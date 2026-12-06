@@ -56,6 +56,15 @@ const strong = [
   /\b[rs]k_live_[0-9A-Za-z]{20,}\b/g,
   /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/g,
 ]
+const keyPrefix = /^sk-(?:proj-|ant-(?:api\d+-)?)?/
+
+function wordy(token: string, before: string): boolean {
+  if (!keyPrefix.test(token)) return false
+  const rest = token.replace(keyPrefix, '')
+  const words = rest.split(/[-_]/).filter((s) => /^[a-z]{2,}$/.test(s)).reduce((n, s) => n + s.length, 0)
+  return before === '-' || before === '/' || !/[A-Z]/.test(rest) || words >= rest.length / 2
+}
+
 const assigned = /\b(api[_-]?key|secret(?:[_-]?key)?|access[_-]?token|auth[_-]?token|client[_-]?secret|passw(?:or)?d)\b["']?\s*[:=]\s*["']([^"'\s]{16,})["']/gi
 const placeholder = /your|example|xxx|changeme|placeholder|dummy|sample|test|redacted|<|\$\{|\*{3}/i
 const sql = /\b(select\b[\s\S]{1,2000}?\bfrom|insert\s+into|update\s+[\w."`[\]]+\s+set|delete\s+from)\b/i
@@ -404,11 +413,12 @@ const rules: Rule[] = [
     on: everywhere,
     run(src) {
       const hits: Hit[] = []
-      for (const re of strong) hits.push(...scan(src.text, re, (m) => `${m[0].slice(0, 6)}… looks like a live key`))
+      for (const re of strong) hits.push(...scan(src.text, re, (m) => `${m[0].slice(0, 6)}… looks like a live key`).filter((h) => !wordy(src.text.slice(h.index, h.index + (h.length ?? 0)), src.text[h.index - 1] ?? '')))
       if ((src.isScript || src.kind === 'config') && !src.isTest) {
         for (const m of src.text.matchAll(assigned)) {
           const value = m[2]!
           if (placeholder.test(value) || !/[A-Za-z]/.test(value) || !/\d/.test(value) || /^(process|import)\.|^env\./.test(value)) continue
+          if (hits.some((h) => h.index >= m.index && h.index < m.index + m[0].length)) continue
           hits.push({ index: m.index, length: m[0].length, note: `${m[1]} written in the source` })
         }
       }

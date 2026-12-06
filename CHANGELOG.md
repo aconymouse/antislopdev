@@ -2,6 +2,13 @@
 
 Each release lists what changed for someone using the rules or the checker. Versions follow semver: a new rule or check is a minor release, a changed level or a check that flags more is called out under Changed.
 
+## Unreleased
+
+### Fixed
+
+- SEC-01 no longer reads `sk-` inside a file name, URL slug or plain words as an OpenAI or Anthropic key, for example an image named `penyerahan-sk-karang-taruna-….webp`. A match that sits right after `-` or `/`, has no capital letter, or is mostly lowercase words is skipped. Six million random keys in the real formats all still match.
+- A named key inside `apiKey: "…"` is reported once, not a second time as a value written in the source.
+
 ## 0.4.0 · 31 October 2026
 
 ### Rules

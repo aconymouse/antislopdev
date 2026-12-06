@@ -119,6 +119,19 @@ test('crafted input does not stall the checker', () => {
   }
 })
 
+test('a live key is caught once, a slug with sk- is not a key', () => {
+  const openai = ['sk-', 'proj-', 'Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4zAb7cDe0fGh3iJk'].join('')
+  const google = ['AI', 'za', 'SyB', 'x9Kq'.repeat(8)].join('')
+  const live = check([{ path: 'keys.ts', text: `export const openai = '${openai}'\nexport const firebase = { apiKey: "${google}" }\n` }])
+  const sec = live.findings.filter((f) => f.rule === 'SEC-01').map((f) => f.line)
+  assert.deepEqual(sec, [1, 2])
+  const slugs = [
+    { path: 'feed.json', text: '{ "image": "/uploads/2026/12/penyerahan-sk-karang-taruna-unit-rw-se-kelurahan-tegalega-kota-bogor-foto-IebV3.webp" }\n' },
+    { path: 'links.ts', text: "export const page = '/news/sk-pengangkatan-guru-honorer-daerah-tahun-ini-resmi-terbit'\n" },
+  ]
+  for (const c of slugs) assert.deepEqual(check([c]).findings.filter((f) => f.rule === 'SEC-01'), [], c.path)
+})
+
 test('false positives the checker must not raise', () => {
   const cases = [
     { path: 'a.tsx', text: "export const A = () => <p>Don't worry, it's fine.</p>\n// keeps the cache warm between renders because the API is slow\nconst x = 1\n" },
